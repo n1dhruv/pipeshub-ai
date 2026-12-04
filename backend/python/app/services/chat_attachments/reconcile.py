@@ -40,7 +40,8 @@ def _identity(
         return None
     vrid = parsed[1]
     connector = f"attachments_{org}"
-    if relative.startswith(f"records/{connector}/") or (
+    folder = f"records/{connector}"
+    if relative == folder or relative.startswith(f"{folder}/") or (
         relative == f"records/{vrid}" and tags.get("connectorId") == connector
     ):
         return "parsed", vrid
@@ -138,6 +139,9 @@ class ChatAttachmentReconciliationTask:
         identity = _identity(org, doc.document_path, doc.document_name, doc.tags)
         if identity is None or doc.created_at is None or doc.created_at > cutoff:
             return 0
+        info = (await storage.info_many(org, [doc.document_id])).get(doc.document_id)
+        if info is None or _identity(org, info.document_path, doc.document_name, info.tags) != identity:
+            return 0
         kind, key = identity
         if kind == "raw":
             if await graph.get_document(key, _RECORDS, raise_on_error=True) is not None:
@@ -149,20 +153,21 @@ class ChatAttachmentReconciliationTask:
             return 0
         if await graph.get_nodes_by_field_in(_RECORDS, "externalRecordId", [doc.document_id], raise_on_error=True):
             return 0
-        info = (await storage.info_many(org, [doc.document_id])).get(doc.document_id)
-        if info is None or _identity(org, info.document_path, doc.document_name, info.tags) != identity:
-            return 0
         if ctx.dry_run:
             return 1
         if kind == "parsed":
             mapping = await graph.get_document(key, _MAPPINGS, raise_on_error=True)
-            if (mapping and mapping.get("orgId") == org and mapping.get("documentId") == doc.document_id
-                    and mapping.get("connectorId") is None):
-                # Preserve proof of origin if deletion succeeds and this process exits before the mapping page.
-                if not await graph.update_node_fields_if_match(
+            # Preserve proof of origin if deletion succeeds and this process exits before the mapping page.
+            if (
+                mapping
+                and mapping.get("orgId") == org
+                and mapping.get("documentId") == doc.document_id
+                and mapping.get("connectorId") is None
+                and not await graph.update_node_fields_if_match(
                     key, _MAPPINGS, {"connectorId": f"attachments_{org}"}, _mapping_snapshot(mapping),
-                ):
-                    return 0
+                )
+            ):
+                return 0
             if await _has_holder(graph, key):
                 return 0
         return await blobs.purge_document(org, doc.document_id)
@@ -176,10 +181,10 @@ class ChatAttachmentReconciliationTask:
         if (row.get("orgId") != org or row.get("connectorId") != f"attachments_{org}"
                 or not re.fullmatch(_UUID, vrid) or not isinstance(switched_at, int) or not 0 < switched_at <= cutoff):
             return 0
-        if await _has_holder(graph, vrid):
-            return 0
         document_id = row.get("documentId")
         if document_id and (await storage.info_many(org, [document_id])).get(document_id) is not None:
+            return 0
+        if await _has_holder(graph, vrid):
             return 0
         if ctx.dry_run:
             return 1
