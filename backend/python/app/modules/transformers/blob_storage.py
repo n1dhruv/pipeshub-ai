@@ -1968,6 +1968,7 @@ class BlobStorage(Transformer):
         node: dict[str, Any] | None,
         fields: dict[str, Any],
         *,
+        connector_id: str | None = None,
         expect_seq: Any = _KEEP_STORED_REV,  # noqa: ANN401
         expect_also: dict[str, Any] | None = None,
     ) -> bool:
@@ -1979,6 +1980,9 @@ class BlobStorage(Transformer):
         fields that must still hold (a metadata writer's ``storedRun`` and ``storedMeta``).
         """
         collection = CollectionNames.VIRTUAL_RECORD_TO_DOC_ID_MAPPING.value
+        if connector_id == f"attachments_{org_id}":
+            # A mapping may outlive both the attachment record and the stored document.
+            fields = {**fields, "connectorId": connector_id}
         if node is None:
             created = await self.graph_provider.create_node_if_absent(
                 virtual_record_id, collection,
@@ -2090,7 +2094,7 @@ class BlobStorage(Transformer):
                 node, document_id=document_id, file_size_bytes=file_size_bytes, stored_rev=stored_rev,
                 run=stored_write.run, replaced=d, now=get_epoch_timestamp_in_ms(),
             )
-            if await self._switch_mapping(org_id, virtual_record_id, node, fields):
+            if await self._switch_mapping(org_id, virtual_record_id, node, fields, connector_id=tag_connector):
                 record_store_switch(COW, "switched")
                 return document_id, stored_dict, actual_storage_path
             record_store_switch(COW, "conflict")
@@ -2172,7 +2176,7 @@ class BlobStorage(Transformer):
                     node, document_id=document_id, file_size_bytes=file_size_bytes, stored_rev=stored_rev,
                     run=run, replaced=None, now=get_epoch_timestamp_in_ms(),
                 )
-                if await self._switch_mapping(org_id, virtual_record_id, node, fields):
+                if await self._switch_mapping(org_id, virtual_record_id, node, fields, connector_id=connector_id):
                     record_store_switch(IN_PLACE, "switched")
                     return document_id, record_dict, storage_path
                 record_store_switch(IN_PLACE, "conflict")
