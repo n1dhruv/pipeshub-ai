@@ -422,6 +422,15 @@ describe('StorageController shared-content handover', () => {
       })
     })
 
+    it("only extends the chat connector's listing with this organization's raw uploads", async () => {
+      const raw = doc({ documentPath: `${base()}/attachments/file-id` })
+      doc({ orgId: otherOrg, documentPath: `${base(otherOrg)}/attachments/file-id` })
+      doc({ documentPath: `${base()}/attachments-other/file-id` })
+      expect((await list(`attachments_${orgId}`)).documents.map((d: Row) => d.documentId))
+        .to.deep.equal([String(raw._id)])
+      expect((await list('kb-1')).documents).to.be.empty
+    })
+
     it('without a folder lists everything the connector owns, and pages by document id', async () => {
       for (const key of ['k1', 'k2', 'k3']) {
         doc({ documentName: key, documentPath: pushFolder('kb-1'), customMetadata: pushTags('kb-1', key) })

@@ -2224,6 +2224,11 @@ export class StorageController {
           ? getFullDocumentPath(orgId, req.query.path)
           : undefined;
       const { scope } = connectorStorageScope(orgId, connectorId);
+      // Raw chat uploads predate connector tags and can outlive their record.
+      // Keep this discovery prefix out of the connector's deletion scope.
+      if (connectorId === `attachments_${orgId}`) {
+        scope.prefixes.push(getFullDocumentPath(orgId, 'attachments'));
+      }
       const docs = await getDocumentRepository().pageConnectorDocuments(
         orgId,
         scope,

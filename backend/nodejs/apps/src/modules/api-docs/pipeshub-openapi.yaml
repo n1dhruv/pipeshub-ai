@@ -45437,6 +45437,8 @@ paths:
         or tagged with its id), in document-id order, with their string tags
         and creation time. With `path`, only the documents uploaded to exactly
         that folder are listed.
+        For the organization's chat-attachment connector this also lists
+        documents under the raw attachments folder for reconciliation.
       operationId: internalListConnectorDocuments
       security:
         - scopedToken: []
