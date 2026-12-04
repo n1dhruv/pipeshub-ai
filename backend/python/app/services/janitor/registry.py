@@ -38,12 +38,14 @@ def default_tasks(app_container: Any, graph_provider: IGraphDBProvider | None) -
     """The shared tasks, in the order each tick runs them."""
     from app.services.chat_attachments.abandoned import ChatAbandonedUploadsTask
     from app.services.chat_attachments.cancelled import ChatCancelledUploadsTask
+    from app.services.chat_attachments.reconcile import ChatAttachmentReconciliationTask
 
     return [
         HeartbeatTask(),
         PushOrphanSweep(),
         ChatAbandonedUploadsTask(),
         ChatCancelledUploadsTask(),
+        ChatAttachmentReconciliationTask(),
         AgentPurgeTask(),
         ProjectPurgeTask(),
         SkillOrphansTask(),
