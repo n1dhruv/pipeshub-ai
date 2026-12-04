@@ -101,6 +101,8 @@ class ChatAttachmentReconciliationTask:
         result = BatchResult()
         with for_org(org, job=f"janitor.{self.name}"):
             if mappings:
+                # shortcut: legacy mappings with neither a source tag nor a surviving document lack provenance;
+                # sweep them only if a safe way to identify their source is added.
                 rows = await graph.get_documents_paginated(
                     _MAPPINGS, filters={"orgId": org, "connectorId": connector},
                     sort_field="_key", limit=_PAGE, after_key=after, raise_on_error=True,

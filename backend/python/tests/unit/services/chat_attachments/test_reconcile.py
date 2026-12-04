@@ -133,3 +133,30 @@ async def test_unavailable_reference_checks_erase_nothing(sweep: SimpleNamespace
     result = await sweep.task.run_batch(sweep.ctx)
     assert result.failed == 2 and result.deleted == 0
     sweep.blobs.purge_document.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_mapping_without_a_file_is_detected_and_a_concurrent_switch_is_kept(sweep: SimpleNamespace) -> None:
+    sweep.ctx.cursor = {"org": ORG, "mappings": True}
+    sweep.store.clear()
+    mapping = {
+        "id": VRID, "orgId": ORG, "connectorId": f"attachments_{ORG}",
+        "documentId": "gone", "switchSeq": 1, "lastSwitchAt": 10,
+    }
+    sweep.graph.get_documents_paginated.return_value = [mapping]
+    sweep.ctx.dry_run = True
+    assert (await sweep.task.run_batch(sweep.ctx)).deleted == 1
+    sweep.graph.delete_node_if_match.assert_not_awaited()
+
+    sweep.ctx.dry_run = False
+    sweep.graph.delete_node_if_match.return_value = False
+    assert (await sweep.task.run_batch(sweep.ctx)).deleted == 0
+    assert sweep.graph.delete_node_if_match.call_args.args[2]["switchSeq"] == 1
+
+
+@pytest.mark.asyncio
+async def test_a_new_upload_has_time_to_finish(sweep: SimpleNamespace) -> None:
+    sweep.ctx.now_ms = 25
+    assert (await sweep.task.run_batch(sweep.ctx)).deleted == 0
+    sweep.graph.get_document.assert_not_awaited()
+    sweep.blobs.purge_document.assert_not_awaited()
