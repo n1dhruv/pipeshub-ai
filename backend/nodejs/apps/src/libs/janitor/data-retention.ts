@@ -59,6 +59,7 @@ export const PYTHON_JANITOR_TASKS: readonly string[] = [
   'pushOrphans',
   'chatAbandonedUploads',
   'chatCancelledUploads',
+  'chatAttachmentReconciliation',
   'agentPurge',
   'projectPurge',
   'skillOrphans',
